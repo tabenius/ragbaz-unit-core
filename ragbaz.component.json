@@ -1,0 +1,41 @@
+{
+  "$schema": "https://ragbaz.cc/schemas/ragbaz.component.schema.json",
+  "schemaVersion": "0.2.0",
+  "identity": {
+    "id": "ragbaz.unit-core",
+    "name": "Ragbaz Unit Core",
+    "version": "0.1.0",
+    "repository": "tabenius/ragbaz-unit-core",
+    "owner": "ragbaz",
+    "lifecycle": "prototype"
+  },
+  "capabilities": {
+    "provides": [
+      {
+        "id": "unit.protocol",
+        "label": "Portable bridge and unit protocol primitives",
+        "version": "0.1.0",
+        "supportTier": "prototype",
+        "description": "Shared event, protocol, identity and machine-id types for RAGBAZ hosts and bridges."
+      },
+      {
+        "id": "unit.catalog",
+        "label": "Plugin catalog and sync semantics",
+        "version": "0.1.0",
+        "supportTier": "prototype",
+        "description": "Selectors, watermark/cursor handling, delivery status and plugin manifest/dependency/capability contracts."
+      },
+      {
+        "id": "unit.inbox",
+        "label": "Durable inbox for at-least-once control messages",
+        "version": "0.1.0",
+        "supportTier": "prototype",
+        "description": "Feature-gated SQLite-backed inbox used for peer control messages; no network or scheduling is implied."
+      }
+    ]
+  },
+  "dependencies": [],
+  "docs": {
+    "readme": "README.md"
+  }
+}
