@@ -46,7 +46,9 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: bytecodealliance/actions/wasm-tools/setup@v1
+      # Queries GitHub releases with the job token; akka already has wasm-tools.
+      - if: github.server_url == 'https://github.com'
+        uses: bytecodealliance/actions/wasm-tools/setup@v1
       - run: wasm-tools component wit wit/host.wit > /dev/null
       - run: cargo build --release --target wasm32-unknown-unknown --manifest-path hosts/null/Cargo.toml --target-dir hosts/null/target
       - run: |
