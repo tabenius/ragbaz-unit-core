@@ -2,6 +2,11 @@
 
 Small portable Rust crate extracted from `ragbaz-tauri` for reuse across bridge/unit projects.
 
+The repository is described in [`ragbaz.component.json`](ragbaz.component.json)
+as `ragbaz.unit-core`. It is a foundational library with no RAGBAZ component
+dependencies; repository/ref pins live in
+`www.ragbaz/catalog/components.lock.json`, never in dependency edges.
+
 ## What it contains
 
 - `protocol` - Falcon<->bridge WS/registration frames, key rotation, typed event state reports with retry sequence.
