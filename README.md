@@ -48,3 +48,36 @@ protocol, events, types, capabilities, catalog and the `MachineId` trait.
 
 Portable consumers depend with `default-features = false`. CI checks both
 wasm targets.
+
+## `ragbaz:host` contract
+
+This repository owns `ragbaz:host@0.1.0` ([`wit/host.wit`](wit/host.wit)):
+the capabilities a portable component may import (entropy, clocks, object
+storage, HTTP, machine identity, and a `capabilities` query). Every call
+returns `host-error` (`unavailable`, `denied`, `disconnected`, `invalid`,
+`failed`). **A missing capability is reported, never faked.**
+
+Providers:
+
+- [`hosts/null`](hosts/null): a component exporting every interface and
+  answering `unavailable`. Compose it (`wac plug guest.wasm --plug
+  null-host.wasm`) so any guest instantiates under wasmtime with no host
+  wiring.
+- [`hosts/js/host.mjs`](hosts/js/host.mjs): browsers, Node and edge workers,
+  for components transpiled by jco (`--map 'ragbaz:host/*=./host.mjs#*'`).
+  Web Crypto entropy, `Date`/`performance` clocks, a Map-backed object store
+  (not durable unless the caller persists it). Asynchronous backends (fetch,
+  R2, KV) are reported unavailable until a JSPI or queued variant exists.
+- Native hosts implement the same shapes as Rust traits (for example
+  rebsync's `ObjectStorage` in `rbq-native`).
+
+Guests build for `wasm32-unknown-unknown` with `wit-bindgen` and
+`wasm-tools component new`, so they import nothing but `ragbaz:host`.
+Consumers vendor `wit/host.wit` at a pinned commit. Changing an interface
+changes the package version; keep the previous one for a cycle.
+
+```sh
+cd hosts/null
+cargo build --release --target wasm32-unknown-unknown
+wasm-tools component new target/wasm32-unknown-unknown/release/ragbaz_null_host.wasm -o null-host.wasm
+```

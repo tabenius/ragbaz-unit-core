@@ -1,0 +1,16 @@
+[package]
+name = "ragbaz-null-host"
+version = "0.1.0"
+edition = "2021"
+license = "MIT OR Apache-2.0"
+description = "ragbaz:host provider that offers nothing and says so"
+publish = false
+
+# Built on its own for wasm32-unknown-unknown; not part of the library.
+[workspace]
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+wit-bindgen = "=0.56.0"
