@@ -34,6 +34,49 @@ pub trait BlobReader {
     fn read_range(&self, sha256: &str, range: Range<u64>) -> Result<Vec<u8>, BlobError>;
 }
 
+/// Decode the SHA-256-only OCI wire profile into the existing raw digest key.
+/// Does not authorize a lookup or accept a path, tag, or other algorithm.
+pub fn oci_sha256(digest: &str) -> Result<&str, BlobError> {
+    let raw = digest.strip_prefix("sha256:").ok_or_else(||
+        BlobError::Invalid("expected OCI sha256 digest".into()))?;
+    if !valid_digest(raw) {
+        return Err(BlobError::Invalid("invalid OCI SHA-256 digest".into()));
+    }
+    Ok(raw)
+}
+
+/// Verify an OCI descriptor's original bytes via a caller-authorized reader.
+/// The caller sets the maximum admitted size. Reads are bounded to 1 MiB;
+/// short, oversized, missing or corrupted ranges fail closed. No bytes are
+/// returned, and no association, signature, durability or publication is implied.
+pub fn verify_oci_blob(
+    reader: &dyn BlobReader, digest: &str, size: u64, max_bytes: u64,
+) -> Result<(), BlobError> {
+    use sha2::{Digest, Sha256};
+    let raw = oci_sha256(digest)?;
+    if size > max_bytes {
+        return Err(BlobError::Invalid("OCI blob exceeds byte budget".into()));
+    }
+    if reader.stat(raw)?.ok_or(BlobError::NotFound)? != size {
+        return Err(BlobError::Checksum);
+    }
+    let mut hash = Sha256::new();
+    let mut offset = 0_u64;
+    while offset < size {
+        let end = offset.saturating_add(1024 * 1024).min(size);
+        let bytes = reader.read_range(raw, offset..end)?;
+        if bytes.len() as u64 != end - offset {
+            return Err(BlobError::Checksum);
+        }
+        hash.update(&bytes);
+        offset = end;
+    }
+    if format!("{:x}", hash.finalize()) != raw {
+        return Err(BlobError::Checksum);
+    }
+    Ok(())
+}
+
 /// In-memory blobs keyed by verified SHA-256: portable (wasm included).
 #[derive(Default)]
 pub struct MemoryBlobs {
@@ -85,6 +128,33 @@ impl BlobReader for MemoryBlobs {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn verify_oci_descriptor_bytes_and_boundaries() {
+        let blobs = MemoryBlobs::new();
+        let data = vec![42; 1024 * 1024 + 17];
+        let (raw, size) = blobs.put(&data).unwrap();
+        let digest = format!("sha256:{raw}");
+        assert_eq!(oci_sha256(&digest).unwrap(), raw);
+        verify_oci_blob(&blobs, &digest, size, size).unwrap();
+        assert!(verify_oci_blob(&blobs, &digest, size, size - 1).is_err());
+        assert!(verify_oci_blob(&blobs, &digest, size - 1, size).is_err());
+        assert!(oci_sha256(&raw).is_err());
+        assert!(oci_sha256("sha256:../x").is_err());
+        let (empty, _) = blobs.put(b"").unwrap();
+        verify_oci_blob(&blobs, &format!("sha256:{empty}"), 0, 0).unwrap();
+        // A malicious host can supply a correctly sized but corrupt byte range.
+        struct Wrong;
+        impl BlobReader for Wrong {
+            fn stat(&self, _: &str) -> Result<Option<u64>, BlobError> { Ok(Some(1)) }
+            fn read_range(&self, _: &str, _: Range<u64>) -> Result<Vec<u8>, BlobError> {
+                Ok(vec![0])
+            }
+        }
+        let (one, _) = blobs.put(b"x").unwrap();
+        assert!(matches!(verify_oci_blob(&Wrong, &format!("sha256:{one}"), 1, 1),
+            Err(BlobError::Checksum)));
+    }
 
     #[test]
     fn memory_blobs_read_by_digest_and_range() {
