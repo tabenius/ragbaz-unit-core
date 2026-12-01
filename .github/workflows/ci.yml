@@ -2,11 +2,20 @@ name: CI
 on:
   push:
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
+env:
+  # Same build location on GitHub and on the local forge's akka runner.
+  CARGO_TARGET_DIR: target
+# Placement: RAGBAZ_CI = github (default), local or both, set on both forges
+# with artifacts/Forge/ci/forge_ci.py. Every job carries the same gate.
 jobs:
   # A library: no committed Cargo.lock, so builds resolve fresh like consumers.
   native:
+    if: >-
+      ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
+          (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -15,6 +24,9 @@ jobs:
       - run: cargo test --all-features
   portable:
     # Without default features the crate must build for wasmtime, edge and browser.
+    if: >-
+      ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
+          (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -25,6 +37,9 @@ jobs:
       - run: cargo check --no-default-features --target wasm32-unknown-unknown
   host-contract:
     # ragbaz:host parses, and the null host builds as an import-free provider.
+    if: >-
+      ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
+          (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,10 +48,17 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: bytecodealliance/actions/wasm-tools/setup@v1
       - run: wasm-tools component wit wit/host.wit > /dev/null
-      - run: cargo build --release --target wasm32-unknown-unknown
-        working-directory: hosts/null
+      - run: cargo build --release --target wasm32-unknown-unknown --manifest-path hosts/null/Cargo.toml --target-dir hosts/null/target
       - run: |
           wasm-tools component new hosts/null/target/wasm32-unknown-unknown/release/ragbaz_null_host.wasm -o null-host.wasm
           wasm-tools validate null-host.wasm
           ! wasm-tools component wit null-host.wasm | grep -E '^\s*import ' | grep -v 'ragbaz:host/types@'
       - run: node --check hosts/js/host.mjs
+      - name: Store outputs (local forge only; RustFS)
+        run: |
+          command -v ragbaz-ci-outputs >/dev/null || { echo "no local output store here"; exit 0; }
+          mkdir -p out/components
+          cp null-host.wasm out/components/
+          wasm-tools component wit null-host.wasm > out/components/null-host.wit
+          cp wit/host.wit out/components/ragbaz-host.wit
+          ragbaz-ci-outputs out
