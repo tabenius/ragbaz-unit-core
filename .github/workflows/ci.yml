@@ -50,6 +50,7 @@ jobs:
       - if: github.server_url == 'https://github.com'
         uses: bytecodealliance/actions/wasm-tools/setup@v1
       - run: wasm-tools component wit wit/host.wit > /dev/null
+      - run: wasm-tools component wit wit/inbox/inbox.wit > /dev/null
       - run: cargo build --release --target wasm32-unknown-unknown --manifest-path hosts/null/Cargo.toml --target-dir hosts/null/target
       - run: |
           wasm-tools component new hosts/null/target/wasm32-unknown-unknown/release/ragbaz_null_host.wasm -o null-host.wasm
