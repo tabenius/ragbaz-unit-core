@@ -2,6 +2,8 @@ pub mod blobs;
 pub mod caps;
 pub mod catalog;
 pub mod event;
+pub mod inbox_contract;
+pub use inbox_contract::{Change, TransactionalInbox};
 pub mod machine_id;
 pub mod protocol;
 pub mod types;
@@ -20,4 +22,4 @@ pub use types::{TypeDef, TypeField, TypeRegistry};
 pub use catalog::{DeliveryStatus, PluginDependency, PluginManifest, SyncPage, SyncRequest, VersionSelector};
 
 #[cfg(feature = "inbox")]
-pub use inbox::{Change, Error as InboxError, Inbox};
+pub use inbox::{Error as InboxError, Inbox};
