@@ -81,3 +81,19 @@ cd hosts/null
 cargo build --release --target wasm32-unknown-unknown
 wasm-tools component new target/wasm32-unknown-unknown/release/ragbaz_null_host.wasm -o null-host.wasm
 ```
+
+## Portable contract additions
+
+Additive, for browser, edge and WASI hosts (see the artifacts repository's
+portable-core convergence notes):
+
+- `MachineId::try_get_or_create`: an identity durably stored (atomic,
+  no-clobber) or an error; never an unsaved id. `OsMachineId::installation`
+  stores an installation identity without the OS fingerprint.
+- `HostFacts` and `Fact<T>` (`known`, `unknown`, `unsupported`, `denied`)
+  alongside `UnitCaps`; `to_legacy()` returns `None` rather than inventing
+  missing facts.
+- `BlobReader` and `MemoryBlobs`: reads by verified digest and byte range,
+  no filesystem paths or caller-chosen keys.
+- `decimal::{u64, i64, option_u64}`: canonical decimal strings for 64-bit
+  integers in JSON, exact in JavaScript.

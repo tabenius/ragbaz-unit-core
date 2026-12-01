@@ -23,6 +23,12 @@ pub struct TypeRegistry {
     core_names: HashSet<String>,
 }
 
+impl Default for TypeRegistry {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl TypeRegistry {
     pub fn new() -> Self {
         let mut core_names = HashSet::new();
