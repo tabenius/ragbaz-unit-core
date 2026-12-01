@@ -24,7 +24,7 @@ jobs:
       - run: cargo check --no-default-features --target wasm32-wasip2
       - run: cargo check --no-default-features --target wasm32-unknown-unknown
   host-contract:
-    # ragbaz:host parses, and the null host builds as an import-free provider.
+    # Both WIT packages parse; the null host builds as an import-free provider.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +33,7 @@ jobs:
           targets: wasm32-unknown-unknown
       - uses: bytecodealliance/actions/wasm-tools/setup@v1
       - run: wasm-tools component wit wit/host.wit > /dev/null
+      - run: wasm-tools component wit wit/inbox/inbox.wit > /dev/null
       - run: cargo build --release --target wasm32-unknown-unknown
         working-directory: hosts/null
       - run: |

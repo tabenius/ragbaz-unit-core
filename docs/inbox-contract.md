@@ -26,3 +26,14 @@ its workspace/remote_id identity is not interchangeable with event_uuid.
 The native SQLite adapter is the existing implementation of the trait.
 No storage migration or change to its API is needed. No claim is made that
 a synchronous WIT host can directly invoke asynchronous IndexedDB.
+
+The WIT method `%record` uses an escaped keyword; its logical name remains
+`record`. This is a syntax correction, not a new ABI name or semantic version.
+CI parses both packages independently of the Rust tests:
+
+```sh
+wasm-tools component wit wit/host.wit > /dev/null
+wasm-tools component wit wit/inbox/inbox.wit > /dev/null
+```
+
+Parsing checks the interface, not an implemented inbox host or its durability.
