@@ -28,3 +28,7 @@ tempfile = "3"
 [[test]]
 name = "inbox"
 required-features = ["inbox"]
+
+[[test]]
+name = "inbox_contract"
+required-features = ["inbox"]

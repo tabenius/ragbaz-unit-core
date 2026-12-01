@@ -1,6 +1,7 @@
 use crate::{Event, EventState};
 use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
+pub use crate::inbox_contract::Change;
+use crate::inbox_contract::TransactionalInbox;
 use std::path::Path;
 
 #[derive(Debug, thiserror::Error)]
@@ -15,13 +16,6 @@ pub enum Error {
     Conflict,
     #[error("unknown event")]
     UnknownEvent,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct Change {
-    pub sequence: i64,
-    pub event_uuid: String,
-    pub state: EventState,
 }
 
 pub struct Inbox(Connection);
@@ -137,5 +131,24 @@ impl Inbox {
             [sequence],
         )?;
         Ok(())
+    }
+}
+
+impl TransactionalInbox for Inbox {
+    type Error = Error;
+    fn receive(&mut self, event: &Event) -> Result<bool, Error> {
+        Inbox::receive(self, event)
+    }
+    fn record(&mut self, event_uuid: &str, state: EventState) -> Result<bool, Error> {
+        Inbox::record(self, event_uuid, state)
+    }
+    fn replay(&self, after_uuid: &str, limit: u32) -> Result<Vec<Event>, Error> {
+        Inbox::replay(self, after_uuid, limit)
+    }
+    fn pending(&self, limit: u32) -> Result<Vec<Change>, Error> {
+        Inbox::pending(self, limit)
+    }
+    fn acknowledge(&mut self, sequence: i64) -> Result<(), Error> {
+        Inbox::acknowledge(self, sequence)
     }
 }
