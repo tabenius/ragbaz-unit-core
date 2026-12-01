@@ -35,3 +35,16 @@ cargo test --all-features
 - **rebsync/rbq**: use `inbox` pattern for at-least-once peer control messages; use `BlobRef`/object digests alongside `storage::ObjectStorage`; reuse machine-id/caps for fleet metadata.
 - **ragbaz-dash/Falcon**: mirror protocol/catalog types in TS/JSON schema; keep same invariants (idempotent event UUID, sequence ack, immutable versions, monotonic watermark, revocation markers, bounded reads, redacted secrets).
 - **Pieces/Tauri**: reuse protocol/types for future daemon UI/control; reuse inbox for persistent background jobs; keep Tauri security patterns (capability-gated IPC, registered-snapshot serving, no shell eval).
+
+## Portable and native tiers
+
+Without default features the crate is portable and builds for
+`wasm32-wasip2` (wasmtime) and `wasm32-unknown-unknown` (edge, browser):
+protocol, events, types, capabilities, catalog and the `MachineId` trait.
+
+- `native` (default): `OsMachineId`, which reads `/etc/machine-id` and mints
+  random ids.
+- `inbox`: the durable SQLite inbox (bundles C SQLite; native hosts only).
+
+Portable consumers depend with `default-features = false`. CI checks both
+wasm targets.

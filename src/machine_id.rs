@@ -1,14 +1,20 @@
+#[cfg(feature = "native")]
 use std::fs;
+#[cfg(feature = "native")]
 use std::path::PathBuf;
 
+/// A stable identity for this machine. Portable; hosts provide the source.
 pub trait MachineId {
     fn get_or_create(&self) -> String;
 }
 
+/// Native machine identity: /etc/machine-id, else a stored random id.
+#[cfg(feature = "native")]
 pub struct OsMachineId {
     state_dir: PathBuf,
 }
 
+#[cfg(feature = "native")]
 impl OsMachineId {
     pub fn new(state_dir: PathBuf) -> Self {
         Self { state_dir }
@@ -19,6 +25,7 @@ impl OsMachineId {
     }
 }
 
+#[cfg(feature = "native")]
 impl MachineId for OsMachineId {
     fn get_or_create(&self) -> String {
         self.ensure_dir();

@@ -12,7 +12,9 @@ pub mod inbox;
 pub use blobs::{BlobError, BlobStore};
 pub use caps::{CapProbe, UnitCaps};
 pub use event::{BlobRef, BlobStore as BlobStoreKind, Event, EventState, Promise, ResponseMeta};
-pub use machine_id::{MachineId, OsMachineId};
+pub use machine_id::MachineId;
+#[cfg(feature = "native")]
+pub use machine_id::OsMachineId;
 pub use protocol::{BridgeRegisterReq, BridgeRegisterResp, BridgeToFc, FcToBridge, PowProof};
 pub use types::{TypeDef, TypeField, TypeRegistry};
 pub use catalog::{DeliveryStatus, PluginDependency, PluginManifest, SyncPage, SyncRequest, VersionSelector};
