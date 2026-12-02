@@ -1,0 +1,94 @@
+# Local forge copy of .github/workflows/ci.yml: Forgejo runs only
+# .forgejo/workflows when it exists, and Forgejo-only keys
+# (enable-openid-connect) would make GitHub reject the shared file.
+# Keep the build and test jobs identical to the GitHub workflow.
+name: CI
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+env:
+  # Same build location on GitHub and on the local forge's akka runner.
+  CARGO_TARGET_DIR: target
+# Placement: RAGBAZ_CI = github (default), local or both, set on both forges
+# with artifacts/Forge/ci/forge_ci.py. Every job carries the same gate.
+jobs:
+  # A library: no committed Cargo.lock, so builds resolve fresh like consumers.
+  native:
+    if: >-
+      ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
+          (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test
+      - run: cargo test --all-features
+  portable:
+    # Without default features the crate must build for wasmtime, edge and browser.
+    if: >-
+      ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
+          (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-wasip2,wasm32-unknown-unknown
+      - run: cargo check --no-default-features --target wasm32-wasip2
+      - run: cargo check --no-default-features --target wasm32-unknown-unknown
+  host-contract:
+    # ragbaz:host parses, and the null host builds as an import-free provider.
+    if: >-
+      ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
+          (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      # Queries GitHub releases with the job token; akka already has wasm-tools.
+      - if: github.server_url == 'https://github.com'
+        uses: bytecodealliance/actions/wasm-tools/setup@v1
+      - run: wasm-tools component wit wit/host.wit > /dev/null
+      - run: wasm-tools component wit wit/inbox/inbox.wit > /dev/null
+      - run: cargo build --release --target wasm32-unknown-unknown --manifest-path hosts/null/Cargo.toml --target-dir hosts/null/target
+      - run: |
+          wasm-tools component new hosts/null/target/wasm32-unknown-unknown/release/ragbaz_null_host.wasm -o null-host.wasm
+          wasm-tools validate null-host.wasm
+          ! wasm-tools component wit null-host.wasm | grep -E '^\s*import ' | grep -v 'ragbaz:host/types@'
+      - run: node --check hosts/js/host.mjs
+      - name: Store outputs (local forge only; RustFS)
+        run: |
+          command -v ragbaz-ci-outputs >/dev/null || { echo "no local output store here"; exit 0; }
+          mkdir -p out/components
+          cp null-host.wasm out/components/
+          wasm-tools component wit null-host.wasm > out/components/null-host.wit
+          cp wit/host.wit out/components/ragbaz-host.wit
+          ragbaz-ci-outputs out
+  sign:
+    # Local forge only, main only: sign the null-host component with the fleet
+    # key in OpenBao. The job proves who it is with its own OIDC token; OpenBao's
+    # role for this repository decides. No stored secret is involved.
+    if: >-
+      ${{ github.server_url != 'https://github.com' && github.ref == 'refs/heads/main' &&
+          (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both') }}
+    needs: host-contract
+    runs-on: deploy
+    # Forgejo's switch for an Actions OIDC token (ragbaz-bao-login).
+    enable-openid-connect: true
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          cargo build --release --target wasm32-unknown-unknown --manifest-path hosts/null/Cargo.toml --target-dir hosts/null/target
+          wasm-tools component new hosts/null/target/wasm32-unknown-unknown/release/ragbaz_null_host.wasm -o null-host.wasm
+      - run: ragbaz-bao-login
+      - run: |
+          cosign public-key --key hashivault://cosign-fleet > cosign-fleet.pub
+          cosign sign-blob --yes --key hashivault://cosign-fleet --tlog-upload=false --use-signing-config=false \
+            --bundle null-host.sigstore.json null-host.wasm
+          cosign verify-blob --key cosign-fleet.pub --bundle null-host.sigstore.json --insecure-ignore-tlog=true null-host.wasm
+          sha256sum null-host.wasm cosign-fleet.pub

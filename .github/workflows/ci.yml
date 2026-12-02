@@ -65,27 +65,3 @@ jobs:
           wasm-tools component wit null-host.wasm > out/components/null-host.wit
           cp wit/host.wit out/components/ragbaz-host.wit
           ragbaz-ci-outputs out
-  sign:
-    # Local forge only, main only: sign the null-host component with the fleet
-    # key in OpenBao. The job proves who it is with its own OIDC token; OpenBao's
-    # role for this repository decides. No stored secret is involved.
-    if: >-
-      ${{ github.server_url != 'https://github.com' && github.ref == 'refs/heads/main' &&
-          (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both') }}
-    needs: host-contract
-    runs-on: deploy
-    permissions:
-      contents: read
-      id-token: write
-    steps:
-      - uses: actions/checkout@v4
-      - run: |
-          cargo build --release --target wasm32-unknown-unknown --manifest-path hosts/null/Cargo.toml --target-dir hosts/null/target
-          wasm-tools component new hosts/null/target/wasm32-unknown-unknown/release/ragbaz_null_host.wasm -o null-host.wasm
-      - run: ragbaz-bao-login
-      - run: |
-          cosign public-key --key hashivault://cosign-fleet > cosign-fleet.pub
-          cosign sign-blob --yes --key hashivault://cosign-fleet --tlog-upload=false --use-signing-config=false \
-            --bundle null-host.sigstore.json null-host.wasm
-          cosign verify-blob --key cosign-fleet.pub --bundle null-host.sigstore.json --insecure-ignore-tlog=true null-host.wasm
-          sha256sum null-host.wasm cosign-fleet.pub
