@@ -17,9 +17,10 @@ export class HostError extends Error {
 const unavailable = (what) =>
   new HostError("unavailable", `this JavaScript host provides no ${what}`);
 
-/// A host whose object store is the given Map (in memory unless the caller
-/// persists it). `durable` must only be true when the Map is durably backed.
+/// A host whose object store is the given Map. Persistence, encryption and
+/// disaster recovery are not guaranteed by this adapter.
 export function createHost({ store = new Map(), durable = false } = {}) {
+  if (durable) throw new HostError('invalid', 'Map host cannot guarantee crash durability');
   const meta = (key, bytes) => ({ key, size: BigInt(bytes.length) });
   const random = globalThis.crypto?.getRandomValues?.bind(globalThis.crypto);
   return {
@@ -52,7 +53,15 @@ export function createHost({ store = new Map(), durable = false } = {}) {
       capabilities: () => ({
         atomicCreateIfAbsent: true,
         rangeReads: true,
-        durablePublication: durable,
+        durablePublication: false,
+      }),
+      // JS-only extension, not a change to the deployed WIT 0.1 record.
+      guarantees: () => Object.freeze({
+        schema: 'ragbaz.substrate-capabilities/1',
+        atomicCreateIfAbsent: true, durablePublication: false,
+        boundedRangeRead: true, rangeMode: 'clamped', transactions: false,
+        maximumObjectBytes: null, encryptedAtRest: false,
+        independentRecovery: false, resumable: false, recovery: 'none',
       }),
       put(key, data) {
         const bytes = Uint8Array.from(data);

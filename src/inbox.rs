@@ -1,7 +1,7 @@
 use crate::{Event, EventState};
 use rusqlite::{params, Connection, OptionalExtension};
 pub use crate::inbox_contract::Change;
-use crate::inbox_contract::TransactionalInbox;
+use crate::inbox_contract::{InboxCapabilities, TransactionalInbox};
 use std::path::Path;
 
 #[derive(Debug, thiserror::Error)]
@@ -136,6 +136,19 @@ impl Inbox {
 
 impl TransactionalInbox for Inbox {
     type Error = Error;
+    fn capabilities(&self) -> InboxCapabilities {
+        InboxCapabilities {
+            atomic_create_if_absent: true,
+            // WAL/FULL is requested, but actual filesystem persistence is unqualified.
+            durable_publication: false,
+            range_reads: false,
+            transactions: true,
+            maximum_object_bytes: None,
+            encrypted_at_rest: false,
+            independent_recovery: false,
+            resumable: true,
+        }
+    }
     fn receive(&mut self, event: &Event) -> Result<bool, Error> {
         Inbox::receive(self, event)
     }

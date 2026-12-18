@@ -37,3 +37,13 @@ wasm-tools component wit wit/inbox/inbox.wit > /dev/null
 ```
 
 Parsing checks the interface, not an implemented inbox host or its durability.
+
+## Explicit backend guarantees
+
+The native `TransactionalInbox::capabilities()` declaration is required. SQLite
+provides atomic receipt creation, transactions and local replay while the DB
+survives. WAL and FULL synchronous are requested but do not qualify the actual
+filesystem, so crash durability is not claimed. Raw byte ranges, cryptographic
+confidentiality and independently recoverable replicas are not provided.
+The object limit is unspecified, not unlimited. The host JS Map provider also
+exposes explicit guarantees, without changing its deployed WIT 0.1 ABI.
