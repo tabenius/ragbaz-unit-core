@@ -10,6 +10,10 @@ env:
   CARGO_TARGET_DIR: target
 # Placement: RAGBAZ_CI = github (default), local or both, set on both forges
 # with artifacts/Forge/ci/forge_ci.py. Every job carries the same gate.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   # A library: no committed Cargo.lock, so builds resolve fresh like consumers.
   native:
@@ -17,9 +21,12 @@ jobs:
       ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
           (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
       - run: cargo test
       - run: cargo test --all-features
   portable:
@@ -28,9 +35,12 @@ jobs:
       ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
           (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: wasm32-wasip2,wasm32-unknown-unknown
       - run: cargo check --no-default-features --target wasm32-wasip2
@@ -41,14 +51,17 @@ jobs:
       ${{ (github.server_url == 'https://github.com' && vars.RAGBAZ_CI != 'local') ||
           (github.server_url != 'https://github.com' && (vars.RAGBAZ_CI == 'local' || vars.RAGBAZ_CI == 'both')) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
         with:
           targets: wasm32-unknown-unknown
       # Queries GitHub releases with the job token; akka already has wasm-tools.
       - if: github.server_url == 'https://github.com'
-        uses: bytecodealliance/actions/wasm-tools/setup@v1
+        uses: bytecodealliance/actions/wasm-tools/setup@9152e710e9f7182e4c29ad218e4f335a7b203613 # v1
       - run: wasm-tools component wit wit/host.wit > /dev/null
       - run: wasm-tools component wit wit/inbox/inbox.wit > /dev/null
       - run: cargo build --release --target wasm32-unknown-unknown --manifest-path hosts/null/Cargo.toml --target-dir hosts/null/target
